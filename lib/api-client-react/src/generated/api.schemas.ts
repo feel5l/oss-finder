@@ -8,3 +8,144 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface SearchRequest {
+  /** Natural language description of what the user wants to accomplish */
+  goal: string;
+  language?: string | null;
+  license?: string | null;
+  minStars?: number | null;
+  useAI?: boolean;
+}
+
+export interface RankedProject {
+  fullName: string;
+  owner: string;
+  name: string;
+  description?: string | null;
+  url: string;
+  stars: number;
+  forks: number;
+  openIssues: number;
+  language?: string | null;
+  license?: string | null;
+  topics: string[];
+  pushedAt?: string | null;
+  createdAt?: string | null;
+  archived: boolean;
+  /** 0-100 health rating based on activity, popularity, license, etc. */
+  healthScore: number;
+  /** 0-100 relevance score against the user's goal */
+  relevanceScore: number;
+  /** combined ranking score */
+  finalScore: number;
+  /** One-line AI verdict on fit */
+  aiVerdict?: string | null;
+  installable: boolean;
+  defaultBranch?: string | null;
+}
+
+export interface SearchResponse {
+  searchId: string;
+  goal: string;
+  keywords: string[];
+  rationale?: string | null;
+  results: RankedProject[];
+  createdAt: string;
+}
+
+export interface RecentSearch {
+  id: string;
+  goal: string;
+  resultCount: number;
+  createdAt: string;
+}
+
+export type RepoDetailsLatestRelease = {
+  tag: string;
+  name?: string | null;
+  publishedAt?: string | null;
+  url: string;
+} | null;
+
+export interface Contributor {
+  login: string;
+  avatarUrl?: string | null;
+  contributions: number;
+  url: string;
+}
+
+export interface RepoDetails {
+  fullName: string;
+  description?: string | null;
+  url: string;
+  homepage?: string | null;
+  stars: number;
+  forks: number;
+  watchers: number;
+  openIssues: number;
+  subscribersCount?: number | null;
+  license?: string | null;
+  language?: string | null;
+  topics: string[];
+  pushedAt?: string | null;
+  createdAt?: string | null;
+  defaultBranch?: string | null;
+  archived: boolean;
+  healthScore: number;
+  contributors: Contributor[];
+  latestRelease?: RepoDetailsLatestRelease;
+}
+
+export interface Readme {
+  content: string;
+  encoding: string;
+}
+
+export interface StartInstallRequest {
+  owner: string;
+  repo: string;
+  branch?: string | null;
+  autoRun?: boolean;
+  searchId?: string | null;
+}
+
+export type InstallationStatus =
+  (typeof InstallationStatus)[keyof typeof InstallationStatus];
+
+export const InstallationStatus = {
+  PENDING: "PENDING",
+  CLONING: "CLONING",
+  INSTALLING: "INSTALLING",
+  INSTALLED: "INSTALLED",
+  RUNNING: "RUNNING",
+  STOPPED: "STOPPED",
+  FAILED: "FAILED",
+} as const;
+
+export interface Installation {
+  id: string;
+  owner: string;
+  repo: string;
+  fullName: string;
+  branch?: string | null;
+  status: InstallationStatus;
+  projectType?: string | null;
+  installPath?: string | null;
+  runUrl?: string | null;
+  runPort?: number | null;
+  error?: string | null;
+  startedAt: string;
+  finishedAt?: string | null;
+}
+
+export type InstallationDetails = Installation & {
+  log: string;
+};
+
+export interface InstallStats {
+  total: number;
+  installed: number;
+  failed: number;
+  running: number;
+}

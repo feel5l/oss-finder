@@ -10,6 +10,12 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: search
+    description: GitHub project search and ranking
+  - name: install
+    description: Project installation operations
+  - name: history
+    description: Installation history
 paths:
   /healthz:
     get:
@@ -24,6 +30,212 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /search:
+    post:
+      operationId: searchProjects
+      tags: [search]
+      summary: Search and rank open-source projects
+      description: Searches GitHub and returns ranked, evaluated projects matching the user's goal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SearchRequest"
+      responses:
+        "200":
+          description: Ranked search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponse"
+
+  /search/{searchId}:
+    get:
+      operationId: getSearch
+      tags: [search]
+      summary: Retrieve a saved search with its results
+      parameters:
+        - name: searchId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Saved search and ranked results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponse"
+
+  /search/recent:
+    get:
+      operationId: getRecentSearches
+      tags: [search]
+      summary: Most recent search queries
+      responses:
+        "200":
+          description: A list of recent searches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RecentSearch"
+
+  /repos/{owner}/{repo}:
+    get:
+      operationId: getRepoDetails
+      tags: [search]
+      summary: Get full details of a GitHub repository
+      parameters:
+        - name: owner
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: repo
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Repository details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepoDetails"
+
+  /repos/{owner}/{repo}/readme:
+    get:
+      operationId: getRepoReadme
+      tags: [search]
+      summary: Get README of a GitHub repository (markdown)
+      parameters:
+        - name: owner
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: repo
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: README content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readme"
+
+  /installs:
+    get:
+      operationId: listInstalls
+      tags: [history, install]
+      summary: List recent installations
+      responses:
+        "200":
+          description: Installations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Installation"
+    post:
+      operationId: startInstall
+      tags: [install]
+      summary: Start a new local installation of a repository
+      description: Clones the repository, detects the project type, and runs install commands. Streams output via /installs/{id}/stream.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartInstallRequest"
+      responses:
+        "200":
+          description: Installation started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Installation"
+
+  /installs/{id}:
+    get:
+      operationId: getInstall
+      tags: [install]
+      summary: Get installation details and accumulated logs
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Installation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallationDetails"
+
+  /installs/{id}/run:
+    post:
+      operationId: runInstall
+      tags: [install]
+      summary: Run / start the installed project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Run started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Installation"
+
+  /installs/{id}/stop:
+    post:
+      operationId: stopInstall
+      tags: [install]
+      summary: Stop a running install or run process
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Stopped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Installation"
+
+  /installs/stats:
+    get:
+      operationId: getInstallStats
+      tags: [history]
+      summary: Stats summary for installations
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallStats"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +243,314 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    SearchRequest:
+      type: object
+      properties:
+        goal:
+          type: string
+          description: Natural language description of what the user wants to accomplish
+        language:
+          type: string
+          nullable: true
+        license:
+          type: string
+          nullable: true
+        minStars:
+          type: integer
+          nullable: true
+        useAI:
+          type: boolean
+          default: true
+      required: [goal]
+
+    SearchResponse:
+      type: object
+      properties:
+        searchId:
+          type: string
+        goal:
+          type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        rationale:
+          type: string
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/RankedProject"
+        createdAt:
+          type: string
+          format: date-time
+      required: [searchId, goal, keywords, results, createdAt]
+
+    RankedProject:
+      type: object
+      properties:
+        fullName:
+          type: string
+        owner:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        url:
+          type: string
+        stars:
+          type: integer
+        forks:
+          type: integer
+        openIssues:
+          type: integer
+        language:
+          type: string
+          nullable: true
+        license:
+          type: string
+          nullable: true
+        topics:
+          type: array
+          items:
+            type: string
+        pushedAt:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          nullable: true
+        archived:
+          type: boolean
+        healthScore:
+          type: number
+          description: 0-100 health rating based on activity, popularity, license, etc.
+        relevanceScore:
+          type: number
+          description: 0-100 relevance score against the user's goal
+        finalScore:
+          type: number
+          description: combined ranking score
+        aiVerdict:
+          type: string
+          nullable: true
+          description: One-line AI verdict on fit
+        installable:
+          type: boolean
+        defaultBranch:
+          type: string
+          nullable: true
+      required:
+        - fullName
+        - owner
+        - name
+        - url
+        - stars
+        - forks
+        - openIssues
+        - topics
+        - archived
+        - healthScore
+        - relevanceScore
+        - finalScore
+        - installable
+
+    RecentSearch:
+      type: object
+      properties:
+        id:
+          type: string
+        goal:
+          type: string
+        resultCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, goal, resultCount, createdAt]
+
+    RepoDetails:
+      type: object
+      properties:
+        fullName:
+          type: string
+        description:
+          type: string
+          nullable: true
+        url:
+          type: string
+        homepage:
+          type: string
+          nullable: true
+        stars:
+          type: integer
+        forks:
+          type: integer
+        watchers:
+          type: integer
+        openIssues:
+          type: integer
+        subscribersCount:
+          type: integer
+          nullable: true
+        license:
+          type: string
+          nullable: true
+        language:
+          type: string
+          nullable: true
+        topics:
+          type: array
+          items:
+            type: string
+        pushedAt:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          nullable: true
+        defaultBranch:
+          type: string
+          nullable: true
+        archived:
+          type: boolean
+        healthScore:
+          type: number
+        contributors:
+          type: array
+          items:
+            $ref: "#/components/schemas/Contributor"
+        latestRelease:
+          type: object
+          nullable: true
+          properties:
+            tag:
+              type: string
+            name:
+              type: string
+              nullable: true
+            publishedAt:
+              type: string
+              nullable: true
+            url:
+              type: string
+          required: [tag, url]
+      required:
+        - fullName
+        - url
+        - stars
+        - forks
+        - watchers
+        - openIssues
+        - topics
+        - archived
+        - healthScore
+        - contributors
+
+    Contributor:
+      type: object
+      properties:
+        login:
+          type: string
+        avatarUrl:
+          type: string
+          nullable: true
+        contributions:
+          type: integer
+        url:
+          type: string
+      required: [login, contributions, url]
+
+    Readme:
+      type: object
+      properties:
+        content:
+          type: string
+        encoding:
+          type: string
+      required: [content, encoding]
+
+    StartInstallRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+        repo:
+          type: string
+        branch:
+          type: string
+          nullable: true
+        autoRun:
+          type: boolean
+          default: false
+        searchId:
+          type: string
+          nullable: true
+      required: [owner, repo]
+
+    Installation:
+      type: object
+      properties:
+        id:
+          type: string
+        owner:
+          type: string
+        repo:
+          type: string
+        fullName:
+          type: string
+        branch:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [PENDING, CLONING, INSTALLING, INSTALLED, RUNNING, STOPPED, FAILED]
+        projectType:
+          type: string
+          nullable: true
+        installPath:
+          type: string
+          nullable: true
+        runUrl:
+          type: string
+          nullable: true
+        runPort:
+          type: integer
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, owner, repo, fullName, status, startedAt]
+
+    InstallationDetails:
+      allOf:
+        - $ref: "#/components/schemas/Installation"
+        - type: object
+          properties:
+            log:
+              type: string
+          required: [log]
+
+    InstallStats:
+      type: object
+      properties:
+        total:
+          type: integer
+        installed:
+          type: integer
+        failed:
+          type: integer
+        running:
+          type: integer
+      required: [total, installed, failed, running]

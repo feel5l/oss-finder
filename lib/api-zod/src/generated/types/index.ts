@@ -6,4 +6,17 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./contributor";
 export * from "./healthStatus";
+export * from "./installation";
+export * from "./installationDetails";
+export * from "./installationStatus";
+export * from "./installStats";
+export * from "./rankedProject";
+export * from "./readme";
+export * from "./recentSearch";
+export * from "./repoDetails";
+export * from "./repoDetailsLatestRelease";
+export * from "./searchRequest";
+export * from "./searchResponse";
+export * from "./startInstallRequest";

@@ -14,3 +14,349 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Searches GitHub and returns ranked, evaluated projects matching the user's goal
+ * @summary Search and rank open-source projects
+ */
+export const searchProjectsBodyUseAIDefault = true;
+
+export const SearchProjectsBody = zod.object({
+  goal: zod
+    .string()
+    .describe(
+      "Natural language description of what the user wants to accomplish",
+    ),
+  language: zod.string().nullish(),
+  license: zod.string().nullish(),
+  minStars: zod.number().nullish(),
+  useAI: zod.boolean().default(searchProjectsBodyUseAIDefault),
+});
+
+export const SearchProjectsResponse = zod.object({
+  searchId: zod.string(),
+  goal: zod.string(),
+  keywords: zod.array(zod.string()),
+  rationale: zod.string().nullish(),
+  results: zod.array(
+    zod.object({
+      fullName: zod.string(),
+      owner: zod.string(),
+      name: zod.string(),
+      description: zod.string().nullish(),
+      url: zod.string(),
+      stars: zod.number(),
+      forks: zod.number(),
+      openIssues: zod.number(),
+      language: zod.string().nullish(),
+      license: zod.string().nullish(),
+      topics: zod.array(zod.string()),
+      pushedAt: zod.string().nullish(),
+      createdAt: zod.string().nullish(),
+      archived: zod.boolean(),
+      healthScore: zod
+        .number()
+        .describe(
+          "0-100 health rating based on activity, popularity, license, etc.",
+        ),
+      relevanceScore: zod
+        .number()
+        .describe("0-100 relevance score against the user's goal"),
+      finalScore: zod.number().describe("combined ranking score"),
+      aiVerdict: zod.string().nullish().describe("One-line AI verdict on fit"),
+      installable: zod.boolean(),
+      defaultBranch: zod.string().nullish(),
+    }),
+  ),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Retrieve a saved search with its results
+ */
+export const GetSearchParams = zod.object({
+  searchId: zod.coerce.string(),
+});
+
+export const GetSearchResponse = zod.object({
+  searchId: zod.string(),
+  goal: zod.string(),
+  keywords: zod.array(zod.string()),
+  rationale: zod.string().nullish(),
+  results: zod.array(
+    zod.object({
+      fullName: zod.string(),
+      owner: zod.string(),
+      name: zod.string(),
+      description: zod.string().nullish(),
+      url: zod.string(),
+      stars: zod.number(),
+      forks: zod.number(),
+      openIssues: zod.number(),
+      language: zod.string().nullish(),
+      license: zod.string().nullish(),
+      topics: zod.array(zod.string()),
+      pushedAt: zod.string().nullish(),
+      createdAt: zod.string().nullish(),
+      archived: zod.boolean(),
+      healthScore: zod
+        .number()
+        .describe(
+          "0-100 health rating based on activity, popularity, license, etc.",
+        ),
+      relevanceScore: zod
+        .number()
+        .describe("0-100 relevance score against the user's goal"),
+      finalScore: zod.number().describe("combined ranking score"),
+      aiVerdict: zod.string().nullish().describe("One-line AI verdict on fit"),
+      installable: zod.boolean(),
+      defaultBranch: zod.string().nullish(),
+    }),
+  ),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Most recent search queries
+ */
+export const GetRecentSearchesResponseItem = zod.object({
+  id: zod.string(),
+  goal: zod.string(),
+  resultCount: zod.number(),
+  createdAt: zod.coerce.date(),
+});
+export const GetRecentSearchesResponse = zod.array(
+  GetRecentSearchesResponseItem,
+);
+
+/**
+ * @summary Get full details of a GitHub repository
+ */
+export const GetRepoDetailsParams = zod.object({
+  owner: zod.coerce.string(),
+  repo: zod.coerce.string(),
+});
+
+export const GetRepoDetailsResponse = zod.object({
+  fullName: zod.string(),
+  description: zod.string().nullish(),
+  url: zod.string(),
+  homepage: zod.string().nullish(),
+  stars: zod.number(),
+  forks: zod.number(),
+  watchers: zod.number(),
+  openIssues: zod.number(),
+  subscribersCount: zod.number().nullish(),
+  license: zod.string().nullish(),
+  language: zod.string().nullish(),
+  topics: zod.array(zod.string()),
+  pushedAt: zod.string().nullish(),
+  createdAt: zod.string().nullish(),
+  defaultBranch: zod.string().nullish(),
+  archived: zod.boolean(),
+  healthScore: zod.number(),
+  contributors: zod.array(
+    zod.object({
+      login: zod.string(),
+      avatarUrl: zod.string().nullish(),
+      contributions: zod.number(),
+      url: zod.string(),
+    }),
+  ),
+  latestRelease: zod
+    .object({
+      tag: zod.string(),
+      name: zod.string().nullish(),
+      publishedAt: zod.string().nullish(),
+      url: zod.string(),
+    })
+    .nullish(),
+});
+
+/**
+ * @summary Get README of a GitHub repository (markdown)
+ */
+export const GetRepoReadmeParams = zod.object({
+  owner: zod.coerce.string(),
+  repo: zod.coerce.string(),
+});
+
+export const GetRepoReadmeResponse = zod.object({
+  content: zod.string(),
+  encoding: zod.string(),
+});
+
+/**
+ * @summary List recent installations
+ */
+export const ListInstallsResponseItem = zod.object({
+  id: zod.string(),
+  owner: zod.string(),
+  repo: zod.string(),
+  fullName: zod.string(),
+  branch: zod.string().nullish(),
+  status: zod.enum([
+    "PENDING",
+    "CLONING",
+    "INSTALLING",
+    "INSTALLED",
+    "RUNNING",
+    "STOPPED",
+    "FAILED",
+  ]),
+  projectType: zod.string().nullish(),
+  installPath: zod.string().nullish(),
+  runUrl: zod.string().nullish(),
+  runPort: zod.number().nullish(),
+  error: zod.string().nullish(),
+  startedAt: zod.coerce.date(),
+  finishedAt: zod.coerce.date().nullish(),
+});
+export const ListInstallsResponse = zod.array(ListInstallsResponseItem);
+
+/**
+ * Clones the repository, detects the project type, and runs install commands. Streams output via /installs/{id}/stream.
+ * @summary Start a new local installation of a repository
+ */
+export const startInstallBodyAutoRunDefault = false;
+
+export const StartInstallBody = zod.object({
+  owner: zod.string(),
+  repo: zod.string(),
+  branch: zod.string().nullish(),
+  autoRun: zod.boolean().default(startInstallBodyAutoRunDefault),
+  searchId: zod.string().nullish(),
+});
+
+export const StartInstallResponse = zod.object({
+  id: zod.string(),
+  owner: zod.string(),
+  repo: zod.string(),
+  fullName: zod.string(),
+  branch: zod.string().nullish(),
+  status: zod.enum([
+    "PENDING",
+    "CLONING",
+    "INSTALLING",
+    "INSTALLED",
+    "RUNNING",
+    "STOPPED",
+    "FAILED",
+  ]),
+  projectType: zod.string().nullish(),
+  installPath: zod.string().nullish(),
+  runUrl: zod.string().nullish(),
+  runPort: zod.number().nullish(),
+  error: zod.string().nullish(),
+  startedAt: zod.coerce.date(),
+  finishedAt: zod.coerce.date().nullish(),
+});
+
+/**
+ * @summary Get installation details and accumulated logs
+ */
+export const GetInstallParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetInstallResponse = zod
+  .object({
+    id: zod.string(),
+    owner: zod.string(),
+    repo: zod.string(),
+    fullName: zod.string(),
+    branch: zod.string().nullish(),
+    status: zod.enum([
+      "PENDING",
+      "CLONING",
+      "INSTALLING",
+      "INSTALLED",
+      "RUNNING",
+      "STOPPED",
+      "FAILED",
+    ]),
+    projectType: zod.string().nullish(),
+    installPath: zod.string().nullish(),
+    runUrl: zod.string().nullish(),
+    runPort: zod.number().nullish(),
+    error: zod.string().nullish(),
+    startedAt: zod.coerce.date(),
+    finishedAt: zod.coerce.date().nullish(),
+  })
+  .and(
+    zod.object({
+      log: zod.string(),
+    }),
+  );
+
+/**
+ * @summary Run / start the installed project
+ */
+export const RunInstallParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const RunInstallResponse = zod.object({
+  id: zod.string(),
+  owner: zod.string(),
+  repo: zod.string(),
+  fullName: zod.string(),
+  branch: zod.string().nullish(),
+  status: zod.enum([
+    "PENDING",
+    "CLONING",
+    "INSTALLING",
+    "INSTALLED",
+    "RUNNING",
+    "STOPPED",
+    "FAILED",
+  ]),
+  projectType: zod.string().nullish(),
+  installPath: zod.string().nullish(),
+  runUrl: zod.string().nullish(),
+  runPort: zod.number().nullish(),
+  error: zod.string().nullish(),
+  startedAt: zod.coerce.date(),
+  finishedAt: zod.coerce.date().nullish(),
+});
+
+/**
+ * @summary Stop a running install or run process
+ */
+export const StopInstallParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const StopInstallResponse = zod.object({
+  id: zod.string(),
+  owner: zod.string(),
+  repo: zod.string(),
+  fullName: zod.string(),
+  branch: zod.string().nullish(),
+  status: zod.enum([
+    "PENDING",
+    "CLONING",
+    "INSTALLING",
+    "INSTALLED",
+    "RUNNING",
+    "STOPPED",
+    "FAILED",
+  ]),
+  projectType: zod.string().nullish(),
+  installPath: zod.string().nullish(),
+  runUrl: zod.string().nullish(),
+  runPort: zod.number().nullish(),
+  error: zod.string().nullish(),
+  startedAt: zod.coerce.date(),
+  finishedAt: zod.coerce.date().nullish(),
+});
+
+/**
+ * @summary Stats summary for installations
+ */
+export const GetInstallStatsResponse = zod.object({
+  total: zod.number(),
+  installed: zod.number(),
+  failed: zod.number(),
+  running: zod.number(),
+});

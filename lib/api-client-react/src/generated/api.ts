@@ -5,18 +5,32 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  HealthStatus,
+  InstallStats,
+  Installation,
+  InstallationDetails,
+  Readme,
+  RecentSearch,
+  RepoDetails,
+  SearchRequest,
+  SearchResponse,
+  StartInstallRequest,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -92,6 +106,927 @@ export function useHealthCheck<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getHealthCheckQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Searches GitHub and returns ranked, evaluated projects matching the user's goal
+ * @summary Search and rank open-source projects
+ */
+export const getSearchProjectsUrl = () => {
+  return `/api/search`;
+};
+
+export const searchProjects = async (
+  searchRequest: SearchRequest,
+  options?: RequestInit,
+): Promise<SearchResponse> => {
+  return customFetch<SearchResponse>(getSearchProjectsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(searchRequest),
+  });
+};
+
+export const getSearchProjectsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof searchProjects>>,
+    TError,
+    { data: BodyType<SearchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof searchProjects>>,
+  TError,
+  { data: BodyType<SearchRequest> },
+  TContext
+> => {
+  const mutationKey = ["searchProjects"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof searchProjects>>,
+    { data: BodyType<SearchRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return searchProjects(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SearchProjectsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof searchProjects>>
+>;
+export type SearchProjectsMutationBody = BodyType<SearchRequest>;
+export type SearchProjectsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Search and rank open-source projects
+ */
+export const useSearchProjects = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof searchProjects>>,
+    TError,
+    { data: BodyType<SearchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof searchProjects>>,
+  TError,
+  { data: BodyType<SearchRequest> },
+  TContext
+> => {
+  return useMutation(getSearchProjectsMutationOptions(options));
+};
+
+/**
+ * @summary Retrieve a saved search with its results
+ */
+export const getGetSearchUrl = (searchId: string) => {
+  return `/api/search/${searchId}`;
+};
+
+export const getSearch = async (
+  searchId: string,
+  options?: RequestInit,
+): Promise<SearchResponse> => {
+  return customFetch<SearchResponse>(getGetSearchUrl(searchId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSearchQueryKey = (searchId: string) => {
+  return [`/api/search/${searchId}`] as const;
+};
+
+export const getGetSearchQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSearch>>,
+  TError = ErrorType<unknown>,
+>(
+  searchId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSearch>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSearchQueryKey(searchId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSearch>>> = ({
+    signal,
+  }) => getSearch(searchId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!searchId,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getSearch>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetSearchQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSearch>>
+>;
+export type GetSearchQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Retrieve a saved search with its results
+ */
+
+export function useGetSearch<
+  TData = Awaited<ReturnType<typeof getSearch>>,
+  TError = ErrorType<unknown>,
+>(
+  searchId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSearch>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSearchQueryOptions(searchId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Most recent search queries
+ */
+export const getGetRecentSearchesUrl = () => {
+  return `/api/search/recent`;
+};
+
+export const getRecentSearches = async (
+  options?: RequestInit,
+): Promise<RecentSearch[]> => {
+  return customFetch<RecentSearch[]>(getGetRecentSearchesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRecentSearchesQueryKey = () => {
+  return [`/api/search/recent`] as const;
+};
+
+export const getGetRecentSearchesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRecentSearches>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRecentSearches>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRecentSearchesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getRecentSearches>>
+  > = ({ signal }) => getRecentSearches({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRecentSearches>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRecentSearchesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRecentSearches>>
+>;
+export type GetRecentSearchesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Most recent search queries
+ */
+
+export function useGetRecentSearches<
+  TData = Awaited<ReturnType<typeof getRecentSearches>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRecentSearches>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRecentSearchesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get full details of a GitHub repository
+ */
+export const getGetRepoDetailsUrl = (owner: string, repo: string) => {
+  return `/api/repos/${owner}/${repo}`;
+};
+
+export const getRepoDetails = async (
+  owner: string,
+  repo: string,
+  options?: RequestInit,
+): Promise<RepoDetails> => {
+  return customFetch<RepoDetails>(getGetRepoDetailsUrl(owner, repo), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRepoDetailsQueryKey = (owner: string, repo: string) => {
+  return [`/api/repos/${owner}/${repo}`] as const;
+};
+
+export const getGetRepoDetailsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRepoDetails>>,
+  TError = ErrorType<unknown>,
+>(
+  owner: string,
+  repo: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRepoDetails>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetRepoDetailsQueryKey(owner, repo);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getRepoDetails>>> = ({
+    signal,
+  }) => getRepoDetails(owner, repo, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!(owner && repo),
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRepoDetails>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRepoDetailsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRepoDetails>>
+>;
+export type GetRepoDetailsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get full details of a GitHub repository
+ */
+
+export function useGetRepoDetails<
+  TData = Awaited<ReturnType<typeof getRepoDetails>>,
+  TError = ErrorType<unknown>,
+>(
+  owner: string,
+  repo: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRepoDetails>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRepoDetailsQueryOptions(owner, repo, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get README of a GitHub repository (markdown)
+ */
+export const getGetRepoReadmeUrl = (owner: string, repo: string) => {
+  return `/api/repos/${owner}/${repo}/readme`;
+};
+
+export const getRepoReadme = async (
+  owner: string,
+  repo: string,
+  options?: RequestInit,
+): Promise<Readme> => {
+  return customFetch<Readme>(getGetRepoReadmeUrl(owner, repo), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRepoReadmeQueryKey = (owner: string, repo: string) => {
+  return [`/api/repos/${owner}/${repo}/readme`] as const;
+};
+
+export const getGetRepoReadmeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRepoReadme>>,
+  TError = ErrorType<unknown>,
+>(
+  owner: string,
+  repo: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRepoReadme>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetRepoReadmeQueryKey(owner, repo);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getRepoReadme>>> = ({
+    signal,
+  }) => getRepoReadme(owner, repo, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!(owner && repo),
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRepoReadme>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRepoReadmeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRepoReadme>>
+>;
+export type GetRepoReadmeQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get README of a GitHub repository (markdown)
+ */
+
+export function useGetRepoReadme<
+  TData = Awaited<ReturnType<typeof getRepoReadme>>,
+  TError = ErrorType<unknown>,
+>(
+  owner: string,
+  repo: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRepoReadme>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRepoReadmeQueryOptions(owner, repo, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List recent installations
+ */
+export const getListInstallsUrl = () => {
+  return `/api/installs`;
+};
+
+export const listInstalls = async (
+  options?: RequestInit,
+): Promise<Installation[]> => {
+  return customFetch<Installation[]>(getListInstallsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListInstallsQueryKey = () => {
+  return [`/api/installs`] as const;
+};
+
+export const getListInstallsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listInstalls>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listInstalls>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListInstallsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listInstalls>>> = ({
+    signal,
+  }) => listInstalls({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listInstalls>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListInstallsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listInstalls>>
+>;
+export type ListInstallsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List recent installations
+ */
+
+export function useListInstalls<
+  TData = Awaited<ReturnType<typeof listInstalls>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listInstalls>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListInstallsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Clones the repository, detects the project type, and runs install commands. Streams output via /installs/{id}/stream.
+ * @summary Start a new local installation of a repository
+ */
+export const getStartInstallUrl = () => {
+  return `/api/installs`;
+};
+
+export const startInstall = async (
+  startInstallRequest: StartInstallRequest,
+  options?: RequestInit,
+): Promise<Installation> => {
+  return customFetch<Installation>(getStartInstallUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(startInstallRequest),
+  });
+};
+
+export const getStartInstallMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startInstall>>,
+    TError,
+    { data: BodyType<StartInstallRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof startInstall>>,
+  TError,
+  { data: BodyType<StartInstallRequest> },
+  TContext
+> => {
+  const mutationKey = ["startInstall"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof startInstall>>,
+    { data: BodyType<StartInstallRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return startInstall(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StartInstallMutationResult = NonNullable<
+  Awaited<ReturnType<typeof startInstall>>
+>;
+export type StartInstallMutationBody = BodyType<StartInstallRequest>;
+export type StartInstallMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Start a new local installation of a repository
+ */
+export const useStartInstall = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startInstall>>,
+    TError,
+    { data: BodyType<StartInstallRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof startInstall>>,
+  TError,
+  { data: BodyType<StartInstallRequest> },
+  TContext
+> => {
+  return useMutation(getStartInstallMutationOptions(options));
+};
+
+/**
+ * @summary Get installation details and accumulated logs
+ */
+export const getGetInstallUrl = (id: string) => {
+  return `/api/installs/${id}`;
+};
+
+export const getInstall = async (
+  id: string,
+  options?: RequestInit,
+): Promise<InstallationDetails> => {
+  return customFetch<InstallationDetails>(getGetInstallUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetInstallQueryKey = (id: string) => {
+  return [`/api/installs/${id}`] as const;
+};
+
+export const getGetInstallQueryOptions = <
+  TData = Awaited<ReturnType<typeof getInstall>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getInstall>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetInstallQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getInstall>>> = ({
+    signal,
+  }) => getInstall(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getInstall>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetInstallQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getInstall>>
+>;
+export type GetInstallQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get installation details and accumulated logs
+ */
+
+export function useGetInstall<
+  TData = Awaited<ReturnType<typeof getInstall>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getInstall>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetInstallQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Run / start the installed project
+ */
+export const getRunInstallUrl = (id: string) => {
+  return `/api/installs/${id}/run`;
+};
+
+export const runInstall = async (
+  id: string,
+  options?: RequestInit,
+): Promise<Installation> => {
+  return customFetch<Installation>(getRunInstallUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRunInstallMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runInstall>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof runInstall>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["runInstall"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof runInstall>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return runInstall(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RunInstallMutationResult = NonNullable<
+  Awaited<ReturnType<typeof runInstall>>
+>;
+
+export type RunInstallMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Run / start the installed project
+ */
+export const useRunInstall = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runInstall>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof runInstall>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getRunInstallMutationOptions(options));
+};
+
+/**
+ * @summary Stop a running install or run process
+ */
+export const getStopInstallUrl = (id: string) => {
+  return `/api/installs/${id}/stop`;
+};
+
+export const stopInstall = async (
+  id: string,
+  options?: RequestInit,
+): Promise<Installation> => {
+  return customFetch<Installation>(getStopInstallUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getStopInstallMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof stopInstall>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof stopInstall>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["stopInstall"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof stopInstall>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return stopInstall(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StopInstallMutationResult = NonNullable<
+  Awaited<ReturnType<typeof stopInstall>>
+>;
+
+export type StopInstallMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Stop a running install or run process
+ */
+export const useStopInstall = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof stopInstall>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof stopInstall>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getStopInstallMutationOptions(options));
+};
+
+/**
+ * @summary Stats summary for installations
+ */
+export const getGetInstallStatsUrl = () => {
+  return `/api/installs/stats`;
+};
+
+export const getInstallStats = async (
+  options?: RequestInit,
+): Promise<InstallStats> => {
+  return customFetch<InstallStats>(getGetInstallStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetInstallStatsQueryKey = () => {
+  return [`/api/installs/stats`] as const;
+};
+
+export const getGetInstallStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getInstallStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getInstallStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetInstallStatsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getInstallStats>>> = ({
+    signal,
+  }) => getInstallStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getInstallStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetInstallStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getInstallStats>>
+>;
+export type GetInstallStatsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Stats summary for installations
+ */
+
+export function useGetInstallStats<
+  TData = Awaited<ReturnType<typeof getInstallStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getInstallStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetInstallStatsQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
